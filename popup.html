@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Usage Tracker</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      width: 340px;
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0D0D0F;
+      color: #E8E4DF;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 18px 20px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .header-logo {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #D4A574, #C4956A);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #FFF8F0;
+    }
+    .header-text h1 { font-size: 14px; font-weight: 600; color: #F5F0EB; }
+    .header-text span { font-size: 11px; color: #7A756E; }
+
+    .content { padding: 20px; }
+
+    /* --- Idle --- */
+    .idle-message { text-align: center; padding: 20px 12px; }
+    .idle-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.5; }
+    .idle-message h2 { font-size: 14px; font-weight: 600; color: #B8B2AA; margin-bottom: 5px; }
+    .idle-message p { font-size: 12px; color: #6B665F; line-height: 1.5; }
+
+    /* --- Countdown --- */
+    .countdown-display { text-align: center; padding: 4px 0 16px; }
+    .countdown-time {
+      font-size: 42px; font-weight: 700; letter-spacing: -2px;
+      font-variant-numeric: tabular-nums; line-height: 1; margin-bottom: 4px;
+    }
+    .countdown-time.green { color: #4ADE80; }
+    .countdown-time.amber { color: #FBBF24; }
+    .countdown-time.orange { color: #FB923C; }
+    .countdown-time.red { color: #F87171; }
+    .countdown-label {
+      font-size: 11px; color: #7A756E; text-transform: uppercase;
+      letter-spacing: 1px; font-weight: 500;
+    }
+
+    /* --- Usage bars --- */
+    .usage-section { margin: 14px 0; }
+    .usage-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .usage-title { font-size: 11px; font-weight: 600; color: #9A948D; text-transform: uppercase; letter-spacing: 0.5px; }
+    .usage-pct { font-size: 12px; font-weight: 600; color: #D4CFC8; }
+    .progress-bar-bg { width: 100%; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+    .progress-bar-fill.green { background: linear-gradient(90deg, #16A34A, #4ADE80); }
+    .progress-bar-fill.amber { background: linear-gradient(90deg, #D97706, #FBBF24); }
+    .progress-bar-fill.orange { background: linear-gradient(90deg, #EA580C, #FB923C); }
+    .progress-bar-fill.red { background: linear-gradient(90deg, #DC2626, #F87171); }
+    .progress-bar-fill.blue { background: linear-gradient(90deg, #2563EB, #60A5FA); }
+
+    /* --- Info rows --- */
+    .info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.04);
+    }
+    .info-label { font-size: 12px; color: #7A756E; }
+    .info-value { font-size: 12px; font-weight: 500; color: #D4CFC8; }
+    .source-badge {
+      display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: rgba(212,165,116,0.15); color: #D4A574; font-weight: 500;
+    }
+
+    .divider { height: 1px; background: rgba(255,255,255,0.06); margin: 14px 0; }
+
+    /* --- Reset state --- */
+    .reset-message { text-align: center; padding: 20px 12px; }
+    .reset-icon { font-size: 32px; margin-bottom: 10px; }
+    .reset-message h2 { font-size: 14px; font-weight: 600; color: #4ADE80; margin-bottom: 5px; }
+    .reset-message p { font-size: 12px; color: #6B665F; line-height: 1.5; }
+
+    /* --- Auto-Reinit Toggle --- */
+    .toggle-section {
+      margin: 14px 0;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+    }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .toggle-info { flex: 1; }
+    .toggle-title { font-size: 12px; font-weight: 600; color: #E8E4DF; }
+    .toggle-desc { font-size: 10px; color: #7A756E; margin-top: 2px; line-height: 1.4; }
+
+    /* Custom toggle switch */
+    .toggle-switch {
+      position: relative; width: 40px; height: 22px; flex-shrink: 0; margin-left: 12px;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background: rgba(255,255,255,0.1); border-radius: 11px;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px;
+      background: #6B665F; border-radius: 50%; transition: transform 0.2s, background 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: rgba(212,165,116,0.3);
+    }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(18px); background: #D4A574;
+    }
+
+    /* --- Buttons --- */
+    .actions { padding: 0 20px 16px; display: flex; gap: 8px; }
+    .btn {
+      flex: 1; padding: 10px 12px; border: none; border-radius: 8px;
+      font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease; display: flex; align-items: center;
+      justify-content: center; gap: 5px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #D4A574, #C4956A); color: #0D0D0F;
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #E0B688, #D4A574); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.06); color: #B8B2AA;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); color: #E8E4DF; }
+    .btn-reinit {
+      background: rgba(74,222,128,0.1); color: #4ADE80;
+      border: 1px solid rgba(74,222,128,0.2);
+    }
+    .btn-reinit:hover { background: rgba(74,222,128,0.18); }
+    .btn-reinit:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .spinner {
+      display: inline-block; width: 12px; height: 12px;
+      border: 2px solid rgba(13,13,15,0.3); border-top-color: #0D0D0F;
+      border-radius: 50%; animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* --- Footer --- */
+    .footer {
+      padding: 10px 20px; border-top: 1px solid rgba(255,255,255,0.04);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .status-dot.watching { background: #4ADE80; }
+    .status-dot.stale { background: #FBBF24; }
+    .status-dot.not-watching { background: #6B665F; }
+    .footer-text { font-size: 10px; color: #6B665F; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-logo">✦</div>
+    <div class="header-text">
+      <h1>Claude Usage Tracker</h1>
+      <span>Real-Time Usage Monitor</span>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Idle -->
+    <div id="state-idle">
+      <div class="idle-message">
+        <div class="idle-icon">◯</div>
+        <h2>No Usage Data Yet</h2>
+        <p>Hit <strong>Sync Now</strong> to fetch your current usage from Claude's settings page.</p>
+      </div>
+    </div>
+
+    <!-- Active -->
+    <div id="state-active" class="hidden">
+      <div class="countdown-display">
+        <div id="countdown-time" class="countdown-time green">—</div>
+        <div class="countdown-label">until reset</div>
+      </div>
+
+      <div class="usage-section">
+        <div class="usage-header">
+          <span class="usage-title">Current Session</span>
+          <span id="session-pct" class="usage-pct">—</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="session-fill" class="progress-bar-fill blue" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="weekly-section" class="usage-section hidden">
+        <div class="usage-header">
+          <span class="usage-title">Weekly Usage</span>
+          <span id="weekly-pct" class="usage-pct">—</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="weekly-fill" class="progress-bar-fill blue" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="info-row">
+        <span class="info-label">Resets at</span>
+        <span id="reset-time" class="info-value">—</span>
+      </div>
+      <div id="weekly-reset-row" class="info-row hidden">
+        <span class="info-label">Weekly resets</span>
+        <span id="weekly-reset-time" class="info-value">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Last synced</span>
+        <span id="last-synced" class="info-value">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Source</span>
+        <span id="data-source" class="info-value"><span class="source-badge">—</span></span>
+      </div>
+    </div>
+
+    <!-- Reset -->
+    <div id="state-reset" class="hidden">
+      <div class="reset-message">
+        <div class="reset-icon">🎉</div>
+        <h2>Window Reset!</h2>
+        <p id="reset-description">Your usage window has expired. Claude is ready again.</p>
+      </div>
+    </div>
+
+    <!-- Auto-Reinit Toggle (always visible) -->
+    <div class="toggle-section">
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <div class="toggle-title">Auto-Reinitialize</div>
+          <div class="toggle-desc">Sends "Hi" in a new chat when window expires, starting a fresh 5-hour session automatically</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-reinit" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button id="btn-sync" class="btn btn-primary">
+      <span class="btn-icon">↻</span> Sync Now
+    </button>
+    <button id="btn-reinit" class="btn btn-reinit hidden">
+      <span class="btn-icon">⚡</span> Reinit Now
+    </button>
+    <button id="btn-reset" class="btn btn-secondary hidden">Reset</button>
+  </div>
+
+  <div class="footer">
+    <div id="status-dot" class="status-dot not-watching"></div>
+    <span id="footer-text" class="footer-text">Click Sync to fetch usage data</span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
